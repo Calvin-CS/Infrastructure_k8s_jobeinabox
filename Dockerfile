@@ -13,7 +13,7 @@ ENV JAVA_VERSION=${JAVA_VERSION}
 ENV R_VERSION=${R_VERSION}
 
 # Builddate
-ARG BUILDDATE=
+ARG BUILDDATE=20261208-2
 
 # https://github.com/opencontainers/image-spec/blob/master/annotations.md
 ARG AUTHORS="richard.lobb@canterbury.ac.nz,j.hoedjes@hva.nl,d.h.bowes@herts.ac.uk"
