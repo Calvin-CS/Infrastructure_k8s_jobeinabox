@@ -2,24 +2,34 @@
 # With thanks to David Bowes (d.h.bowes@lancaster.ac.uk) who did all the hard work
 # on this originally.
 
-FROM eclipse-temurin:24-jdk-noble AS jdk
-FROM ubuntu:noble
+ARG JDK_IMAGE=eclipse-temurin:24-jdk-noble
+ARG BASE_IMAGE=ubuntu:noble
+FROM ${JDK_IMAGE} AS jdk
+FROM ${BASE_IMAGE}
 
-ENV JAVA_VERSION=24
-ENV R_VERSION=4.4.2
+ARG JAVA_VERSION=24
+ARG R_VERSION=4.5.2
+ENV JAVA_VERSION=${JAVA_VERSION}
+ENV R_VERSION=${R_VERSION}
 
 # Builddate
-ARG BUILDDATE=20261119-1
+ARG BUILDDATE=
 
 # https://github.com/opencontainers/image-spec/blob/master/annotations.md
+ARG AUTHORS="richard.lobb@canterbury.ac.nz,j.hoedjes@hva.nl,d.h.bowes@herts.ac.uk"
+ARG IMAGE_SOURCE="https://github.com/trampgeek/jobeinabox"
 LABEL \
-    org.opencontainers.image.authors="richard.lobb@canterbury.ac.nz,j.hoedjes@hva.nl,d.h.bowes@herts.ac.uk,user@example.com" \
+    org.opencontainers.image.authors="${AUTHORS}" \
     org.opencontainers.image.title="JobeInABox" \
     org.opencontainers.image.description="JobeInABox" \
     org.opencontainers.image.documentation="https://github.com/trampgeek/jobeinabox" \
-    org.opencontainers.image.source="https://github.com/example/jobeinabox"
+    org.opencontainers.image.source="${IMAGE_SOURCE}"
 
-ARG TZ=UTC
+ARG TZ=Pacific/Auckland
+ARG JOBE_REPO=https://github.com/trampgeek/jobe.git
+ARG JOBE_VERSION=master
+ARG CONTACT_EMAIL=
+ARG SERVER_ADMIN=root@localhost
 
 # Set up the (apache) environment variables
 ENV APACHE_RUN_USER="www-data"
@@ -92,14 +102,19 @@ RUN python3 -m pip install exec-wrappers --break-system-packages && \
     sed -i 's/ServerTokens\ OS/ServerTokens \Prod/g' /etc/apache2/conf-enabled/security.conf && \
     sed -i 's/ServerSignature\ On/ServerSignature \Off/g' /etc/apache2/conf-enabled/security.conf && \
     rm /etc/apache2/sites-enabled/000-default.conf && \
+    sed -i "s/ServerAdmin .*/ServerAdmin ${SERVER_ADMIN}/" /000-jobe.conf && \
     mv /000-jobe.conf /etc/apache2/sites-enabled/ && \
     sed -i 's/expose_php\ =\ On/expose_php\ =\ Off/g' /etc/php/8.3/cli/php.ini && \
     # CVE-2026-126714 remediation: disable session upload progress tracking
     sed -i 's/^;session.upload_progress.enabled = On/; CVE-2026-126714 remediation\nsession.upload_progress.enabled = 0/' /etc/php/8.3/apache2/php.ini && \
     mkdir -p /var/crash && \
     chmod 777 /var/crash && \
-    echo '<!DOCTYPE html><html lang="en"><title>CodeRunnerSandbox</title><h3>Contact <a href='mailto:admin@example.com'>admin@example.com</a>.</h3></html>' > /var/www/html/index.html && \
-    git clone https://github.com/trampgeek/jobe.git /var/www/html/jobe && \
+    if [ -n "${CONTACT_EMAIL}" ]; then \
+        echo "<!DOCTYPE html><html lang=\"en\"><title>CodeRunnerSandbox</title><h3>Contact <a href=\"mailto:${CONTACT_EMAIL}\">${CONTACT_EMAIL}</a>.</h3></html>" > /var/www/html/index.html; \
+    else \
+        echo '<!DOCTYPE html><html lang="en"><title>Jobe</title><h1>Jobe</h1></html>' > /var/www/html/index.html; \
+    fi && \
+    git clone --single-branch --branch ${JOBE_VERSION} ${JOBE_REPO} /var/www/html/jobe && \
     apache2ctl start && \
     cd /var/www/html/jobe && \
     /usr/bin/python3 /var/www/html/jobe/install && \
